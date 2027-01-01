@@ -24,6 +24,18 @@ details summary{font-weight:800;cursor:pointer;padding:4px 0}.preview{background
 .section-head{display:flex;align-items:center;gap:9px;margin:22px 2px 10px}.section-head h2{margin:0;flex:1}.count{background:#fff;border:1px solid var(--line);border-radius:999px;min-width:34px;text-align:center;padding:2px 9px;font-weight:800}
 .item{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 10px;box-shadow:var(--shadow)}.item-title{font-size:1.18rem;font-weight:800;overflow-wrap:anywhere}.meta{color:var(--muted);font-size:.9rem;margin-top:3px;overflow-wrap:anywhere}.note{background:#f6f8f6;border-radius:10px;padding:7px 10px;margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere}
 .item-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.item-actions .btn{padding:9px 12px;flex:1;min-width:104px}.icon-btn{flex:0 0 46px!important;min-width:46px!important;background:#eef3ef!important;color:var(--ink)!important;border:1px solid var(--line)!important}
+.section-head.needed-top{margin-top:4px}.needed-hint{color:var(--muted);font-size:.9rem;margin:-4px 2px 10px}
+.compact-list{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow);margin-bottom:14px}
+.compact-item{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:10px 14px;background:#fff;border:0;border-bottom:1px solid var(--line);text-align:right;color:var(--ink)}
+.compact-item:last-child{border-bottom:0}.compact-item:active{background:#e7f3ec}
+.compact-circle{flex:0 0 27px;width:27px;height:27px;border:2.5px solid var(--green);border-radius:50%}
+.compact-main{flex:1;min-width:0}.compact-title{font-size:1.22rem;font-weight:800;line-height:1.35;overflow-wrap:anywhere}
+.compact-qty{color:var(--green2);font-size:1.02rem;font-weight:800}
+.compact-meta{color:var(--muted);font-size:.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.compact-chevron{flex:0 0 auto;color:var(--muted);font-size:1.35rem;line-height:1}
+.dialog-item-title{font-size:1.45rem;font-weight:900;overflow-wrap:anywhere;margin:0 0 4px}
+.big-actions{display:grid;gap:10px;margin-top:16px}.big-actions .btn{width:100%;font-size:1.16rem;padding:16px}
+.small-actions{display:flex;gap:8px;margin-top:10px}.small-actions .btn{flex:1;padding:11px 6px}
 .empty{border:1.5px dashed #b9cabd;border-radius:16px;padding:18px;text-align:center;color:var(--muted);background:rgba(255,255,255,.55)}
 .summaries{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.summary{background:#f1f7f2;border:1px solid var(--line);border-radius:15px;padding:12px;text-align:center}.summary b{display:block;font-size:1.18rem;color:var(--green2)}.summary span{color:var(--muted);font-size:.86rem}
 .day{font-weight:800;margin:18px 0 8px}.invoice{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:15px;padding:12px;margin-bottom:9px}.invoice-main{flex:1;min-width:0}.amount{font-size:1.16rem;font-weight:900;color:var(--green2);white-space:nowrap}
@@ -49,6 +61,10 @@ footer{color:var(--muted);text-align:center;font-size:.86rem;padding:8px}.spin{d
     <p class="hint">اختر الاسم قبل الكتابة. تغييره يؤثر في العمليات التالية فقط، ولا يغيّر أسماء الطلبات السابقة.</p>
     <div class="names" id="nameButtons"></div>
   </section>
+
+  <div class="section-head needed-top"><h2>نحتاجه الآن</h2><span class="count" id="neededCount">0</span></div>
+  <p class="needed-hint">اضغط على أي شيء عند شرائه أو تأجيله أو حذفه.</p>
+  <section id="neededList" aria-live="polite"></section>
 
   <section class="card" aria-labelledby="addTitle">
     <h2 id="addTitle">إضافة ما نحتاجه</h2>
@@ -81,8 +97,6 @@ footer{color:var(--muted);text-align:center;font-size:.86rem;padding:8px}.spin{d
     </div>
   </section>
 
-  <div class="section-head"><h2>نحتاجه الآن</h2><span class="count" id="neededCount">0</span></div>
-  <section id="neededList" aria-live="polite"></section>
   <div class="section-head"><h2>المشتريات التالية</h2><span class="count" id="postponedCount">0</span></div>
   <section id="postponedList" aria-live="polite"></section>
   <div class="section-head"><h2>تم شراؤه</h2><span class="count" id="boughtCount">0</span></div>
@@ -358,6 +372,24 @@ function itemCard(item) {
       <button class="btn icon-btn" data-action="delete" data-id="${item.id}" type="button" title="حذف" aria-label="حذف ${esc(item.title)}">🗑</button>
     </div></article>`;
 }
+function compactItem(item) {
+  const meta = [item.note, `أضافه ${item.addedBy}`].filter(Boolean).join(" — ");
+  return `<button type="button" class="compact-item" data-open-item="${item.id}" aria-label="${esc(item.title)} — اضغط للإجراءات">
+    <span class="compact-circle" aria-hidden="true"></span>
+    <span class="compact-main">
+      <span class="compact-title">${esc(item.title)}${item.quantity ? ` <span class="compact-qty">(${esc(item.quantity)})</span>` : ""}</span>
+      <span class="compact-meta" style="display:block">${esc(meta)}</span>
+    </span>
+    <span class="compact-chevron" aria-hidden="true">‹</span>
+  </button>`;
+}
+function renderNeeded() {
+  const list = sortedItems("needed");
+  $("neededCount").textContent = list.length;
+  $("neededList").innerHTML = list.length
+    ? `<div class="compact-list">${list.map(compactItem).join("")}</div>`
+    : `<div class="empty" style="margin-bottom:14px">لا شيء مطلوب الآن 🎉</div>`;
+}
 function sortedItems(status) {
   const list = state.items.filter(x => x.status === status);
   if (status === "bought") list.sort((a, b) => (b.purchasedAt || b.updatedAt) - (a.purchasedAt || a.updatedAt));
@@ -415,7 +447,7 @@ function renderInvoices() {
   $("invoiceList").innerHTML = html;
 }
 function renderAll() {
-  renderList("neededList", "neededCount", "needed", "لا شيء مطلوب الآن.");
+  renderNeeded();
   renderList("postponedList", "postponedCount", "postponed", "لا شيء مؤجل للمشتريات التالية.");
   renderList("boughtList", "boughtCount", "bought", "لم يُعلَّم على شيء بأنه تم شراؤه بعد.");
   renderInvoices();
@@ -560,12 +592,36 @@ $("copyAllBtn").onclick = () => copyText(
   listText("needed", "نحتاجه الآن:") + "\n\n" + listText("postponed", "المشتريات التالية:") + "\n\n" + listText("bought", "تم شراؤه:"));
 $("copyCostsBtn").onclick = () => copyText(costsText());
 
+function openItemDialog(item) {
+  dialog.oncancel = null;
+  let meta = `أضافه ${esc(item.addedBy)} — ${esc(fmtDateTime(item.createdAt))}`;
+  if (item.editedBy) meta += `<br>آخر تعديل: ${esc(item.editedBy)} — ${esc(fmtDateTime(item.updatedAt))}`;
+  openDialog(`
+    <div class="dialog-item-title">${esc(item.title)}${item.quantity ? ` <span class="compact-qty">(${esc(item.quantity)})</span>` : ""}</div>
+    <div class="meta">${meta}</div>
+    ${item.note ? `<div class="note">${esc(item.note)}</div>` : ""}
+    <div class="big-actions">
+      <button class="btn" data-action="buy" data-id="${item.id}" data-from-dialog="1" type="button">✓ تم الشراء</button>
+      <button class="btn warn" data-action="postpone" data-id="${item.id}" data-from-dialog="1" type="button">تأجيل</button>
+      <button class="btn danger" data-action="delete" data-id="${item.id}" data-from-dialog="1" type="button">حذف</button>
+    </div>
+    <div class="small-actions">
+      <button class="btn secondary" data-action="edit" data-id="${item.id}" data-from-dialog="1" type="button">✎ تعديل</button>
+      <button class="btn secondary" data-action="copy" data-id="${item.id}" data-from-dialog="1" type="button">⧉ نسخ</button>
+      <button class="btn secondary" data-close type="button">إغلاق</button>
+    </div>`);
+  const buyBtn = dialog.querySelector('[data-action="buy"]');
+  if (buyBtn) buyBtn.focus();
+}
 async function itemAction(action, id, btn) {
   const item = state.items.find(x => x.id === id); if (!item || !adapter) return;
-  if (action === "copy") return copyText(`${itemLine(item)} — أضافه ${item.addedBy}، ${fmtDateTime(item.createdAt)}`);
+  if (action === "copy") { if (btn?.dataset.fromDialog) closeDialog(); return copyText(`${itemLine(item)} — أضافه ${item.addedBy}، ${fmtDateTime(item.createdAt)}`); }
   if (action === "delete") {
-    if (!await confirmDialog("حذف العنصر؟", `سيُحذف «${item.title}» نهائيًا من قائمة الأسرة.`, "حذف")) return;
-    return runOnce("item-" + id, btn, async () => { await adapter.deleteItem(id); toast("حُذف العنصر"); });
+    if (!await confirmDialog("حذف العنصر؟", `سيُحذف «${item.title}» نهائيًا من قائمة الأسرة.`, "حذف")) {
+      if (btn?.dataset.fromDialog && state.items.some(x => x.id === id)) openItemDialog(item);
+      return;
+    }
+    return runOnce("item-" + id, btn, async () => { await adapter.deleteItem(id); closeDialog(); toast("حُذف العنصر"); });
   }
   if (action === "edit") {
     openDialog(`<h2>تعديل العنصر</h2>
@@ -591,10 +647,13 @@ async function itemAction(action, id, btn) {
     : { status: "needed", postponedAt: null, purchasedBy: null, purchasedAt: null, editedBy: currentName, updatedAt: now };
   runOnce("item-" + id, btn, async () => {
     await adapter.updateItem(id, patch);
+    closeDialog();
     toast(action === "buy" ? "نزل إلى «تم شراؤه» ✓" : action === "postpone" ? "نزل إلى «المشتريات التالية» ✓" : "رجع إلى «نحتاجه الآن» ✓");
   });
 }
 document.addEventListener("click", e => {
+  const row = e.target.closest("[data-open-item]");
+  if (row) { const it = state.items.find(x => x.id === row.dataset.openItem); if (it) openItemDialog(it); return; }
   const btn = e.target.closest("[data-action]");
   if (btn) itemAction(btn.dataset.action, btn.dataset.id, btn);
   const invBtn = e.target.closest("[data-invoice-action]");
