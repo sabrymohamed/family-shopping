@@ -20,6 +20,7 @@ label{display:block;font-weight:700;margin:10px 0 5px}input,textarea{width:100%;
 .btn.secondary{background:#e7f0e9;color:var(--green2);border:1px solid #bfd5c5}.btn.warn{background:#fff;color:var(--amber);border:1.5px solid #e3b341}.btn.danger{background:#fff;color:var(--red);border:1.5px solid #efb3af}
 .btn.big{width:100%;font-size:1.08rem;padding:15px;margin-top:12px}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions .btn{flex:1;min-width:130px}
 details summary{font-weight:800;cursor:pointer;padding:4px 0}.preview{background:#f4f8f5;border:1px dashed #a9c4b1;border-radius:12px;padding:10px 14px;margin-top:10px;white-space:pre-wrap}
+.dup-warn{background:var(--amberbg);border:1.5px solid #e3b341;color:#6b4a00;border-radius:12px;padding:10px 14px;margin-top:8px;font-weight:700;overflow-wrap:anywhere}.dup-list{background:var(--amberbg);border:1.5px solid #e3b341;color:#6b4a00;border-radius:12px;padding:10px 14px;font-weight:700;overflow-wrap:anywhere}.dup-list div{margin:4px 0}
 .section-head{display:flex;align-items:center;gap:9px;margin:22px 2px 10px}.section-head h2{margin:0;flex:1}.count{background:#fff;border:1px solid var(--line);border-radius:999px;min-width:34px;text-align:center;padding:2px 9px;font-weight:800}
 .item{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 10px;box-shadow:var(--shadow)}.item-title{font-size:1.18rem;font-weight:800;overflow-wrap:anywhere}.meta{color:var(--muted);font-size:.9rem;margin-top:3px;overflow-wrap:anywhere}.note{background:#f6f8f6;border-radius:10px;padding:7px 10px;margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere}
 .item-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.item-actions .btn{padding:9px 12px;flex:1;min-width:104px}.icon-btn{flex:0 0 46px!important;min-width:46px!important;background:#eef3ef!important;color:var(--ink)!important;border:1px solid var(--line)!important}
@@ -54,6 +55,7 @@ footer{color:var(--muted);text-align:center;font-size:.86rem;padding:8px}.spin{d
     <form id="addForm">
       <label for="itemTitle">الشيء المطلوب</label>
       <input id="itemTitle" maxlength="200" autocomplete="off" placeholder="مثال: حليب" required>
+      <div class="dup-warn" id="dupWarning" role="status" aria-live="polite" hidden></div>
       <div class="row">
         <div><label for="itemQty">الكمية (اختياري)</label><input id="itemQty" maxlength="50" autocomplete="off" placeholder="مثال: علبتان"></div>
         <div><label for="itemNote">ملاحظة (اختياري)</label><input id="itemNote" maxlength="500" autocomplete="off" placeholder="أي تفصيل مهم"></div>
@@ -169,6 +171,70 @@ function cleanPaste(text) {
   return text.split(/\r?\n/).map(line => line
     .replace(/^\s*(?:[-–—•*▪◦·]+|\d+\s*[.)\-–—:]|[٠-٩]+\s*[.)\-–—:]|\(\d+\)|\[\s*\]|☐|☑|✓|✔)\s*/u, "")
     .trim()).filter(Boolean).slice(0, 200);
+}
+/* ---------- تنبيه التكرار: مقارنة عربية ذكية بالكلمات المهمة ---------- */
+const STATUS_LABELS = { needed: "نحتاجه الآن", postponed: "المشتريات التالية", bought: "تم شراؤه" };
+const DUP_STOP = new Set(("في من مع بدون علي عن الي او ولا لا ما هو هي هذا هذه ذلك تلك عند بعد قبل تحت فوق بين غير كل اي جدا فقط ايضا لنا لهم لي له لها لكم معا ثم ان لم لن قد ذو ذات " +
+  "كيلو كيلوجرام كيلوغرام غرام جرام علبه علب كيس اكياس حبه حبات واحد واحده اثنان اثنين ثلاثه اربعه خمسه سته سبعه ثمانيه تسعه عشره " +
+  "كبير كبيره صغير صغيره جديد جديده طازج طازجه مجمد مجمده لتر لترات ملل قطعه قطع ربطه حزمه صندوق كرتون باكيت درزن طقم نصف نص ربع زياده اخري اخر ثاني ثانيه نفس شوي كثير قليل قليله " +
+  "بني ابيض بيضاء اسود سوداء احمر حمراء اخضر خضراء اصفر صفراء ازرق زرقاء مقلي مقليه مسلوق مشوي حار بارد ساخن خفيف ثقيل عادي طبيعي جاهز سريع فوري مركز").split(" "));
+function normalizeWord(raw) {
+  let w = String(raw).toLowerCase()
+    .replace(/[ً-ٰٟـ]/g, "")
+    .replace(/[إأآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي")
+    .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .replace(/[^a-z0-9ء-ي]/g, "");
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const p of ["وال", "بال", "كال", "لل", "ال"]) {
+      if (w.startsWith(p) && w.length - p.length >= (p === "ال" || p === "لل" ? 2 : 3)) { w = w.slice(p.length); changed = true; break; }
+    }
+    if (!changed && (w.startsWith("و") || w.startsWith("ل")) && w.length - 1 >= 4 && !w.startsWith("لي")) { w = w.slice(1); changed = true; }
+  }
+  return w;
+}
+function wordVariants(w) {
+  const v = [w];
+  if (w.endsWith("ه") && w.length >= 4) v.push(w.slice(0, -1));
+  if (w.endsWith("ات") && w.length >= 5) v.push(w.slice(0, -2));
+  return v;
+}
+function significantTokens(text) {
+  return String(text || "").split(/[\s,،؛;:()\[\]{}"'«»\/\\|+\-–—_.!?؟*]+/u).filter(Boolean)
+    .map(raw => { const norm = normalizeWord(raw); return { raw, norm, variants: wordVariants(norm) }; })
+    .filter(t => t.norm.length >= 2 && !/^\d+$/.test(t.norm) && !t.variants.some(v => DUP_STOP.has(v)));
+}
+function findDuplicates(title, extraItems = []) {
+  const newTokens = significantTokens(title);
+  if (!newTokens.length) return [];
+  const order = { needed: 0, postponed: 1, bought: 2 };
+  const matches = [];
+  for (const item of [...state.items, ...extraItems]) {
+    const itemVariants = new Set(significantTokens(item.title).flatMap(t => t.variants));
+    const hit = newTokens.find(t => t.variants.some(v => itemVariants.has(v)));
+    if (hit) matches.push({ word: hit.raw, item });
+  }
+  return matches.sort((a, b) =>
+    ((a.item.isPasteLine ? 3 : order[a.item.status] ?? 0) - (b.item.isPasteLine ? 3 : order[b.item.status] ?? 0)) ||
+    ((b.item.createdAt || 0) - (a.item.createdAt || 0)));
+}
+function dupLine(m) {
+  if (m.item.isPasteLine) return `تم تسجيل «${m.word}» من قبل في سطر سابق من اللصق نفسه: «${m.item.title}»`;
+  return `تم تسجيل «${m.word}» من قبل: «${m.item.title}» — أضافه ${m.item.addedBy} في «${STATUS_LABELS[m.item.status] || m.item.status}»`;
+}
+function updateDupWarning() {
+  const el = $("dupWarning"); if (!el) return;
+  const matches = findDuplicates($("itemTitle").value);
+  el.hidden = !matches.length;
+  el.innerHTML = matches.slice(0, 3).map(m => `⚠ ${esc(dupLine(m))}`).join("<br>") +
+    (matches.length > 3 ? `<br>… و${matches.length - 3} ${matches.length - 3 === 1 ? "عنصر آخر مشابه" : "عناصر أخرى مشابهة"}` : "");
+}
+function analyzePaste(lines) {
+  return lines.map((line, i) => ({
+    line, index: i,
+    matches: findDuplicates(line, lines.slice(0, i).map(t => ({ title: t, addedBy: "", status: null, isPasteLine: true })))
+  }));
 }
 async function copyText(text, success = "تم النسخ ✓") {
   try { await navigator.clipboard.writeText(text); toast(success); return true; }
@@ -352,6 +418,8 @@ function renderAll() {
   renderList("postponedList", "postponedCount", "postponed", "لا شيء مؤجل للمشتريات التالية.");
   renderList("boughtList", "boughtCount", "bought", "لم يُعلَّم على شيء بأنه تم شراؤه بعد.");
   renderInvoices();
+  updateDupWarning();
+  if ($("pasteText").value) updatePastePreview();
 }
 function listText(status, heading) {
   const list = sortedItems(status);
@@ -379,6 +447,19 @@ function confirmDialog(title, body, confirmLabel = "تأكيد") {
     dialog.oncancel = () => resolve(false);
   });
 }
+function choiceDialog(title, bodyHtml, buttons) {
+  return new Promise(resolve => {
+    let done = false;
+    const finish = v => { if (done) return; done = true; dialog.removeEventListener("close", onClose); closeDialog(); resolve(v); };
+    const onClose = () => finish(null);
+    openDialog(`<h2>${esc(title)}</h2>${bodyHtml}
+      <div class="actions" style="margin-top:16px">${buttons.map(b =>
+        `<button class="btn ${b.cls || ""}" data-choice="${b.id}" type="button" ${b.disabled ? "disabled" : ""}>${esc(b.label)}</button>`).join("")}</div>`);
+    dialog.addEventListener("close", onClose);
+    dialog.querySelectorAll("[data-choice]").forEach(btn => btn.onclick = () => finish(btn.dataset.choice));
+    const first = dialog.querySelector("[data-choice]:not(:disabled)"); if (first) first.focus();
+  });
+}
 async function runOnce(key, btn, fn) {
   if (state.busy.has(key)) return;
   state.busy.add(key); if (btn) btn.disabled = true;
@@ -401,16 +482,27 @@ $("nameButtons").addEventListener("click", e => {
 });
 
 let pendingAddId = null;
-$("addForm").addEventListener("submit", e => {
+$("itemTitle").addEventListener("input", updateDupWarning);
+$("addForm").addEventListener("submit", async e => {
   e.preventDefault();
   if (!adapter) return toast("القائمة غير متصلة بعد.", true);
   const title = $("itemTitle").value.trim(); if (!title) return;
+  const matches = findDuplicates(title);
+  if (matches.length) {
+    const choice = await choiceDialog(`تم تسجيل «${matches[0].word}» من قبل`,
+      `<p>يبدو أن هذا مسجل أصلًا في القائمة:</p>
+       <div class="dup-list">${matches.slice(0, 5).map(m => `<div>⚠ ${esc(dupLine(m))}</div>`).join("")}</div>
+       <p class="hint" style="margin-top:10px">هل تريد إضافته مرة أخرى رغم ذلك، مثلًا لكمية إضافية؟</p>`,
+      [{ id: "no", label: "لا تضف" }, { id: "yes", label: "أضف رغم ذلك", cls: "warn" }]);
+    if (choice !== "yes") { toast("لم يُضف، لأنه مسجل من قبل"); $("itemTitle").focus(); return; }
+  }
   pendingAddId = pendingAddId || uid();
   const item = newItem(title, $("itemQty").value, $("itemNote").value, pendingAddId);
   runOnce("add", $("addBtn"), async () => {
     await adapter.addItem(item);
     pendingAddId = null;
     $("itemTitle").value = ""; $("itemQty").value = ""; $("itemNote").value = "";
+    updateDupWarning();
     $("itemTitle").focus(); toast("أُضيف إلى «نحتاجه الآن» ✓");
   });
 });
@@ -420,21 +512,45 @@ function updatePastePreview() {
   const lines = cleanPaste($("pasteText").value);
   const key = lines.join("\n");
   if (key !== pendingPasteKey) { pendingPasteKey = key; pendingPasteIds = lines.map(() => uid()); }
+  const analysis = analyzePaste(lines);
+  const dupCount = analysis.filter(a => a.matches.length).length;
   $("pastePreview").hidden = !lines.length;
-  $("pastePreview").textContent = lines.length ? `سيُضاف ${lines.length} ${lines.length === 1 ? "عنصر" : "عناصر"} باسم ${currentName}:\n` + lines.map((x, i) => `${i + 1}. ${x}`).join("\n") : "";
+  $("pastePreview").textContent = lines.length
+    ? `سيُضاف ${lines.length} ${lines.length === 1 ? "عنصر" : "عناصر"} باسم ${currentName}:\n` + lines.map((x, i) => `${i + 1}. ${x}`).join("\n") +
+      analysis.filter(a => a.matches.length).map(a => `\n⚠ السطر ${a.index + 1} «${a.line}»: ${dupLine(a.matches[0])}`).join("")
+    : "";
   $("pasteBtn").disabled = !lines.length;
-  $("pasteBtn").textContent = lines.length ? `إضافة الكل (${lines.length})` : "إضافة الكل";
+  $("pasteBtn").textContent = lines.length
+    ? `إضافة الكل (${lines.length})${dupCount ? ` — منها ${dupCount} مكرر` : ""}` : "إضافة الكل";
 }
 $("pasteText").addEventListener("input", updatePastePreview);
-$("pasteBtn").addEventListener("click", () => {
+$("pasteBtn").addEventListener("click", async () => {
   if (!adapter) return toast("القائمة غير متصلة بعد.", true);
   const lines = cleanPaste($("pasteText").value); if (!lines.length) return;
   if (!pendingPasteIds || pendingPasteIds.length !== lines.length) pendingPasteIds = lines.map(() => uid());
-  const items = lines.map((title, i) => newItem(title, "", "", pendingPasteIds[i]));
+  const analysis = analyzePaste(lines);
+  const dupIdx = analysis.filter(a => a.matches.length).map(a => a.index);
+  const freshIdx = analysis.filter(a => !a.matches.length).map(a => a.index);
+  let selected = lines.map((_, i) => i);
+  if (dupIdx.length) {
+    const choice = await choiceDialog("أسطر مكررة في اللصق",
+      `<p>هذه الأسطر مسجلة من قبل:</p>
+       <div class="dup-list">${dupIdx.map(i => `<div>⚠ السطر ${i + 1} «${esc(lines[i])}»: ${esc(dupLine(analysis[i].matches[0]))}</div>`).join("")}</div>`,
+      [{ id: "fresh", label: `إضافة غير المكرر فقط (${freshIdx.length})`, disabled: !freshIdx.length },
+       { id: "all", label: "إضافة الكل رغم ذلك", cls: "warn" },
+       { id: "cancel", label: "إلغاء", cls: "secondary" }]);
+    if (choice === "fresh") selected = freshIdx;
+    else if (choice !== "all") return;
+  }
+  const items = selected.map(i => newItem(lines[i], "", "", pendingPasteIds[i]));
   runOnce("paste", $("pasteBtn"), async () => {
     await adapter.addItems(items);
-    pendingPasteIds = null; pendingPasteKey = ""; $("pasteText").value = ""; updatePastePreview();
-    toast(`أُضيف ${items.length} ${items.length === 1 ? "عنصر" : "عناصر"} ✓`);
+    const leftDup = selected.length === lines.length ? [] : dupIdx.map(i => lines[i]);
+    pendingPasteIds = null; pendingPasteKey = "";
+    $("pasteText").value = leftDup.join("\n"); updatePastePreview();
+    toast(leftDup.length
+      ? `أُضيف ${items.length} ${items.length === 1 ? "عنصر" : "عناصر"} ✓ وبقي ${leftDup.length} مكرر لم يُضف`
+      : `أُضيف ${items.length} ${items.length === 1 ? "عنصر" : "عناصر"} ✓`);
   });
 });
 
