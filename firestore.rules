@@ -1,0 +1,64 @@
+rules_version = '2';
+
+// قائمة مشتريات الأسرة دون تسجيل دخول.
+// الحماية العملية: رمز عائلة سري طويل في الرابط (?k=...) هو مسار البيانات.
+// من يملك الرابط الكامل يستطيع القراءة والكتابة، فلا يُنشر الرابط خارج الأسرة.
+// هذه القواعد تمنع الوصول لبقية قاعدة البيانات وتقيّد شكل البيانات وأحجامها.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function validFamily(familyId) {
+      return familyId.matches('^[A-Za-z0-9_-]{24,128}$');
+    }
+    function validName(name) {
+      return name in ['صبري', 'أميرة', 'عائشة', 'مريم', 'خديجة', 'محمد'];
+    }
+    function validTime(t) {
+      return t is int && t > 1577836800000 && t < request.time.toMillis() + 86400000;
+    }
+    function validItem(d) {
+      return d.keys().hasOnly(['title','quantity','note','status','addedBy','createdAt','updatedAt','editedBy','purchasedBy','purchasedAt','postponedAt'])
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 200
+        && d.quantity is string && d.quantity.size() <= 50
+        && d.note is string && d.note.size() <= 500
+        && d.status in ['needed', 'postponed', 'bought']
+        && validName(d.addedBy)
+        && validTime(d.createdAt) && validTime(d.updatedAt)
+        && (d.editedBy == null || validName(d.editedBy))
+        && (d.purchasedBy == null || validName(d.purchasedBy))
+        && (d.purchasedAt == null || validTime(d.purchasedAt))
+        && (d.postponedAt == null || validTime(d.postponedAt));
+    }
+    function validInvoice(d) {
+      return d.keys().hasOnly(['amountFils','note','addedBy','createdAt','updatedAt','editedBy'])
+        && d.amountFils is int && d.amountFils >= 1 && d.amountFils <= 100000000
+        && d.note is string && d.note.size() <= 500
+        && validName(d.addedBy)
+        && validTime(d.createdAt) && validTime(d.updatedAt)
+        && (d.editedBy == null || validName(d.editedBy));
+    }
+
+    match /families/{familyId}/items/{itemId} {
+      allow get, list: if validFamily(familyId);
+      allow create: if validFamily(familyId) && validItem(request.resource.data);
+      allow update: if validFamily(familyId) && validItem(request.resource.data)
+        && request.resource.data.addedBy == resource.data.addedBy
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if validFamily(familyId);
+    }
+
+    match /families/{familyId}/invoices/{invoiceId} {
+      allow get, list: if validFamily(familyId);
+      allow create: if validFamily(familyId) && validInvoice(request.resource.data);
+      allow update: if validFamily(familyId) && validInvoice(request.resource.data)
+        && request.resource.data.addedBy == resource.data.addedBy
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if validFamily(familyId);
+    }
+
+    // كل ما عدا مسار الأسرة مغلق تمامًا.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
