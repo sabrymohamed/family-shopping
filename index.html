@@ -210,7 +210,8 @@ function findDuplicates(title, extraItems = []) {
   if (!newTokens.length) return [];
   const order = { needed: 0, postponed: 1, bought: 2 };
   const matches = [];
-  for (const item of [...state.items, ...extraItems]) {
+  // التنبيه فقط مقابل المطلوب شراؤه (الآن أو المؤجل)؛ «تم شراؤه» يُكتب من جديد عاديًا بلا تنبيه.
+  for (const item of [...state.items.filter(x => x.status === "needed" || x.status === "postponed"), ...extraItems]) {
     const itemVariants = new Set(significantTokens(item.title).flatMap(t => t.variants));
     const hit = newTokens.find(t => t.variants.some(v => itemVariants.has(v)));
     if (hit) matches.push({ word: hit.raw, item });
